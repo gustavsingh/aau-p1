@@ -1,5 +1,6 @@
 import os
-from flask import Flask, request, Response, render_template
+from datetime import datetime
+from flask import Flask, request, Response, render_template, jsonify
 from flask_sqlalchemy import SQLAlchemy
 
 app = Flask(__name__)
@@ -23,13 +24,25 @@ class DBHandler():
     def __init__(self):
         return
 
-    def get_data(self, id, batch=False):
-        data = db.session.get(Data, id)
+    def get_data(self, id, batch=False) -> Data:
+        data = None
+        if not batch:
+            data = db.session.get(Data, id)
+        
+        
         return data
 
-    def insert_data(self):
-        
-        return
+    def insert_data(self, temperature, air_humidity, soil_moisture, timestamp, device) -> int:
+        data = Data(
+            temperature=temperature,
+            air_humidity=air_humidity,
+            soil_moisture=soil_moisture,
+            timestamp=timestamp,
+            device=device
+        )
+        db.session.add(data)
+        db.session.commit()
+        return data.id
 
 db_handler = DBHandler()
 
@@ -41,21 +54,54 @@ with app.app_context():
 def index():
     return render_template('index.html')
 
-@app.route('/api/data/get')
+@app.route('/api/data/get', methods=['GET'])
 def get_data():
-    if not request.method == 'GET':
-        return Response('<p>400 Bad Request</p>', status=400)
+    if not request.is_json:
+        return Response('<p>400<br>Bad Request</p>', status=400)
+
+    id = request.get_json().get('id')
 
     data = None
 
     with app.app_context():
-        data = db_handler.get_data(1)
+        try:
+            data = db_handler.get_data(id)
+        except Exception as e:
+            return Response(f'<p>500<br>Internal Server Error</p>', status=500)
+        if data is None:
+            return Response(f'<p>404<br>Data Not Found</p>')
 
-    return Response(f'<p>{data.timestamp}</p>', status=200)
+    print(data.id, data.temperature, data.air_humidity, data.soil_moisture, data.timestamp, data.device)
 
-@app.route('/api/data/post')
+    return jsonify({
+        'id': data.id,
+        'temperature': data.temperature,
+        'air_humidity': data.air_humidity,
+        'soil_moisture': data.soil_moisture,
+        'timestamp': data.timestamp,
+        'device': data.device,
+    }), 200
+
+@app.route('/api/data/post', methods=['POST'])
 def post_data():
-    if not request.method == 'POST':
-        return Response('<p>400 Bad Request</p>', status=400)
+    if not request.is_json:
+        return Response('<p>400<br>Bad Request</p>', status=400)
+    
+
+    data = request.get_json()
+    with app.app_context():
+        inserted_id = db_handler.insert_data(
+            temperature=data['temperature'],
+            air_humidity=data['air_humidity'],
+            soil_moisture=data['soil_moisture'],
+            timestamp=datetime.now().isoformat(),
+            device=data['device']
+        )
+
+        print(f"Inserted data with ID: {inserted_id}")
+
+    return jsonify(data), 200
+
+    
     
 app.run(port=4444, debug=True)
