@@ -21,18 +21,13 @@ class Data(db.Model):
     device = db.Column(db.Integer)
 
 class DBHandler():
-    def __init__(self):
-        return
+    def get_data_by_id(self, id):
+        return db.session.get(Data, id)
 
-    def get_data(self, id, batch=False) -> Data:
-        data = None
-        if not batch:
-            data = db.session.get(Data, id)
-        
-        
-        return data
+    def get_all_data(self):
+        return Data.query.all()
 
-    def insert_data(self, temperature, air_humidity, soil_moisture, timestamp, device) -> int:
+    def insert_data(self, temperature, air_humidity, soil_moisture, timestamp, device):
         data = Data(
             temperature=temperature,
             air_humidity=air_humidity,
@@ -52,24 +47,37 @@ with app.app_context():
 @app.route('/')
 @app.route('/index')
 def index():
-    return render_template('index.html')
+    data = db_handler.get_all_data()
+
+    devices_data = {}
+    for entry in data:
+        device_id = entry.device
+        if device_id not in devices_data:
+            devices_data[device_id] = {
+                'temperature': [],
+                'air_humidity': [],
+                'soil_moisture': [],
+                'timestamp': []
+            }
+        devices_data[device_id]['temperature'].append(entry.temperature)
+        devices_data[device_id]['air_humidity'].append(entry.air_humidity)
+        devices_data[device_id]['soil_moisture'].append(entry.soil_moisture)
+        devices_data[device_id]['timestamp'].append(entry.timestamp)
+    
+    return render_template('index.html', devices_data=devices_data)
 
 @app.route('/api/data/get', methods=['GET'])
 def get_data():
-    if not request.is_json:
-        return Response('<p>400<br>Bad Request</p>', status=400)
-
-    id = request.get_json().get('id')
+    id = request.args.get('id', type=int)
 
     data = None
 
-    with app.app_context():
-        try:
-            data = db_handler.get_data(id)
-        except Exception as e:
-            return Response(f'<p>500<br>Internal Server Error</p>', status=500)
-        if data is None:
-            return Response(f'<p>404<br>Data Not Found</p>')
+    try:
+        data = db_handler.get_data_by_id(id)
+    except Exception as e:
+        return Response('<p>500<br>Internal Server Error</p>', status=500)
+    if data is None:
+        return Response('<p>404<br>Data Not Found</p>', status=404)
 
     print(data.id, data.temperature, data.air_humidity, data.soil_moisture, data.timestamp, data.device)
 
@@ -89,19 +97,16 @@ def post_data():
     
 
     data = request.get_json()
-    with app.app_context():
-        inserted_id = db_handler.insert_data(
-            temperature=data['temperature'],
-            air_humidity=data['air_humidity'],
-            soil_moisture=data['soil_moisture'],
-            timestamp=datetime.now().isoformat(),
-            device=data['device']
-        )
+    inserted_id = db_handler.insert_data(
+        temperature=data['temperature'],
+        air_humidity=data['air_humidity'],
+        soil_moisture=data['soil_moisture'],
+        timestamp=datetime.now().isoformat(),
+        device=data['device']
+    )
 
-        print(f"Inserted data with ID: {inserted_id}")
+    print(f"Inserted data with ID: {inserted_id}")
 
     return jsonify(data), 200
 
-    
-    
 app.run(port=4444, debug=True)

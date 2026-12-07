@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <head>
-    <title>Farm Server</title>
+    <title>Farm Data Manager</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
     {% block header %}
     {% endblock %}
@@ -9,6 +9,15 @@
     <div class="wrapper">
         <div class="header">
             <p>Farm Data Manager</p>
+            <time id="current-time"></time>
+            <script>
+                const currentTime = document.getElementById('current-time');
+                const updateCurrentTime = () => {
+                    currentTime.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+                };
+                updateCurrentTime();
+                setInterval(updateCurrentTime, 1000);
+            </script>
         </div>
 
         <div class="content">
@@ -18,7 +27,9 @@
 
         <div class="footer">
             <div class="footer-img-wrapper">
-                <img src="{{ url_for('static', filename='img/KBH_LEFT_RGB.svg') }}">
+                <a href="https://es.aau.dk">
+                    <img src="{{ url_for('static', filename='img/KBH_LEFT_RGB.svg') }}">
+                </a>
             </div>
             <a href="https://github.com/gustavsingh/aau-p1/">Lavet af Gruppe 2 på Aalborg Universitet</a>
         </div>

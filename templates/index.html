@@ -1,11 +1,166 @@
 {% extends "base.html" %}
 
 {% block header %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 {% endblock %}
 
 {% block content %}
-<div class="update-wrapper" style="display:flex;align-items:center;height:200px;">
-    <button style="height:50px;width:50px;font-size:50px;line-height:1;display:flex;align-items:center;justify-content:center;padding:0;">↻</button>
-    <a style="margin-left:20px;height:50px;display:flex;align-items:center;">Update</a>
+<div class="update-wrapper">
+    <button onclick="location.reload()">↻</button>
+    <span id="last-updated">Last updated: just now</span>
 </div>
+
+<div class="dashboard">
+  <div class="chart-sidebar">
+    <button class="active" data-metric="temperature">Temperature</button>
+    <button data-metric="air_humidity">Air Humidity</button>
+    <button data-metric="soil_moisture">Soil Moisture</button>
+  </div>
+  <div class="devices-container">
+  {% for device_id, device_data in devices_data.items() %}
+  <div class="device-section">
+    <div class="device-title">Device {{ device_id }}</div>
+    <div class="chart-widget">
+      <canvas id="chart-device-{{ device_id }}"></canvas>
+    </div>
+  </div>
+  {% endfor %}
+  </div>
+</div>
+
+<script>
+  const chartInstances = [];
+  const devicesData = {{ devices_data | tojson }};
+  const metricOptions = {
+    temperature: { index: 0, label: 'Temperature (°C)' },
+    air_humidity: { index: 1, label: 'Air Humidity (%)' },
+    soil_moisture: { index: 2, label: 'Soil Moisture (%)' }
+  };
+  const dateFormatter = new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit', month: 'short', year: 'numeric'
+  });
+  const timeFormatter = new Intl.DateTimeFormat('en-GB', {
+    hour: '2-digit', minute: '2-digit', hour12: false
+  });
+  const detailedTimeFormatter = new Intl.DateTimeFormat('en-GB', {
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+  });
+
+  function formatTimestamp(timestamp, detailed = false) {
+    const date = new Date(timestamp);
+    if (!timestamp || Number.isNaN(date.getTime())) {
+      return String(timestamp ?? '');
+    }
+    const time = detailed ? detailedTimeFormatter.format(date) : timeFormatter.format(date);
+    return [dateFormatter.format(date), time];
+  }
+
+  // Create a chart for each device
+  Object.keys(devicesData).forEach(deviceId => {
+    const data = devicesData[deviceId];
+    const ctx = document.getElementById(`chart-device-${deviceId}`);
+
+    const chart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: data.timestamp,
+        datasets: [
+          {
+            label: 'Temperature',
+            data: data.temperature,
+            borderColor: 'red',
+            fill: false
+          },
+          {
+            label: 'Air Humidity',
+            data: data.air_humidity,
+            borderColor: 'blue',
+            hidden: true,
+            fill: false
+          },
+          {
+            label: 'Soil Moisture',
+            data: data.soil_moisture,
+            borderColor: 'green',
+            hidden: true,
+            fill: false
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            onClick: () => {}
+          },
+          tooltip: {
+            callbacks: {
+              title: items => formatTimestamp(items[0].label, true)
+            }
+          }
+        },
+        scales: {
+          x: {
+            display: true,
+            title: {
+              display: true,
+              text: 'Date and Time'
+            },
+            ticks: {
+              maxTicksLimit: 4,
+              maxRotation: 0,
+              callback: function(value) {
+                return formatTimestamp(this.getLabelForValue(value));
+              }
+            }
+          },
+          y: {
+            beginAtZero: true,
+            display: true,
+            bounds: 'data',
+            afterDataLimits: scale => {
+              scale.max += 20;
+            },
+            title: {
+              display: true,
+              text: 'Temperature (°C)'
+            }
+          }
+        }
+      }
+    });
+
+    chartInstances.push(chart);
+  });
+
+  document.querySelectorAll('.chart-sidebar button').forEach(button => {
+    button.addEventListener('click', function() {
+      const metric = metricOptions[this.dataset.metric];
+      document.querySelectorAll('.chart-sidebar button').forEach(b => {
+        b.classList.remove('active');
+      });
+      this.classList.add('active');
+
+      chartInstances.forEach(chart => {
+        chart.data.datasets.forEach((dataset, index) => {
+          chart.setDatasetVisibility(index, index === metric.index);
+        });
+        chart.options.scales.y.title.text = metric.label;
+        chart.update();
+      });
+    });
+  });
+</script>
+<script>
+    const pageUpdatedAt = Date.now();
+    const lastUpdated = document.getElementById('last-updated');
+
+    setInterval(() => {
+        const minutes = Math.max(0, Math.floor((Date.now() - pageUpdatedAt) / 60000));
+        lastUpdated.textContent = minutes === 0
+            ? 'Last updated: just now'
+            : `Last updated: ${minutes} minute${minutes === 1 ? '' : 's'} ago`;
+    }, 60000);
+</script>
 {% endblock %}
