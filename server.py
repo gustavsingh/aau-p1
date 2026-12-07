@@ -11,6 +11,7 @@ app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///' + db_path.replace('\\', '/'
 
 db = SQLAlchemy(app)
 
+# Database Model for Sensor Data
 class Data(db.Model):
     __tablename__ = 'data'
     id = db.Column(db.Integer, primary_key=True)  
@@ -18,16 +19,20 @@ class Data(db.Model):
     air_humidity = db.Column(db.Integer)
     soil_moisture = db.Column(db.Integer)
     timestamp = db.Column(db.Text)
-    device = db.Column(db.Integer)
+    device = db.Column(db.Text)
 
+# Database Handler for SQL Data Operations
 class DBHandler():
-    def get_data_by_id(self, id):
+    @staticmethod
+    def get_data_by_id(id):
         return db.session.get(Data, id)
 
-    def get_all_data(self):
+    @staticmethod
+    def get_all_data():
         return Data.query.all()
 
-    def insert_data(self, temperature, air_humidity, soil_moisture, timestamp, device):
+    @staticmethod
+    def insert_data(temperature, air_humidity, soil_moisture, timestamp, device):
         data = Data(
             temperature=temperature,
             air_humidity=air_humidity,
@@ -39,15 +44,24 @@ class DBHandler():
         db.session.commit()
         return data.id
 
-db_handler = DBHandler()
+    @staticmethod
+    def get_average_value(id, column, time_range):
+        data = Data.query.filter_by(device=id).all()
+        if not data:
+            return None
+        filtered_data = [entry for entry in data if datetime.fromisoformat(entry.timestamp) >= datetime.now() - time_range]
+        values = [getattr(entry, column) for entry in filtered_data]
+        return sum(values) / len(values) if values else None
 
+# Creates DB Tables if they don't already exist
 with app.app_context():
     db.create_all()
 
+# Webserver Index Route
 @app.route('/')
 @app.route('/index')
 def index():
-    data = db_handler.get_all_data()
+    data = DBHandler.get_all_data()
 
     devices_data = {}
     for entry in data:
@@ -66,6 +80,7 @@ def index():
     
     return render_template('index.html', devices_data=devices_data)
 
+# API Route to Get Data by ID
 @app.route('/api/data/get', methods=['GET'])
 def get_data():
     id = request.args.get('id', type=int)
@@ -73,12 +88,13 @@ def get_data():
     data = None
 
     try:
-        data = db_handler.get_data_by_id(id)
+        data = DBHandler.get_data_by_id(id)
     except Exception as e:
         return Response('<p>500<br>Internal Server Error</p>', status=500)
     if data is None:
         return Response('<p>404<br>Data Not Found</p>', status=404)
 
+    print(f"Retrieved data with ID: {data.id}")
     print(data.id, data.temperature, data.air_humidity, data.soil_moisture, data.timestamp, data.device)
 
     return jsonify({
@@ -90,23 +106,26 @@ def get_data():
         'device': data.device,
     }), 200
 
+# API Route to Insert New Data Row
 @app.route('/api/data/post', methods=['POST'])
 def post_data():
     if not request.is_json:
         return Response('<p>400<br>Bad Request</p>', status=400)
     
-
-    data = request.get_json()
-    inserted_id = db_handler.insert_data(
-        temperature=data['temperature'],
-        air_humidity=data['air_humidity'],
-        soil_moisture=data['soil_moisture'],
-        timestamp=datetime.now().isoformat(),
-        device=data['device']
-    )
+    try:
+        data = request.get_json()
+        inserted_id = DBHandler.insert_data(
+            temperature=data['temperature'],
+            air_humidity=data['humidity'],
+            soil_moisture=data['soil_moisture'],
+            timestamp=datetime.now().isoformat(),
+            device=data['device']
+        )
+    except Exception as e:
+        return Response('<p>500<br>Internal Server Error</p>', status=500)
 
     print(f"Inserted data with ID: {inserted_id}")
 
     return jsonify(data), 200
 
-app.run(port=4444, debug=True)
+app.run(host='0.0.0.0', port=4444, debug=True)
