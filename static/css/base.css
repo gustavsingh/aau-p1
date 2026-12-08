@@ -211,6 +211,8 @@ body {
 }
 
 .device-section {
+    display: flex;
+    flex-direction: column;
     min-width: 0;
     height: auto;
     background-color: white;
@@ -231,8 +233,18 @@ body {
     width: auto;
 }
 
+.device-summary {
+    height: auto;
+    width: auto;
+    margin-bottom: 6px;
+    font-size: 13px;
+    color: #333;
+}
+
 .chart-widget {
     position: relative;
-    height: calc(100% - 25px);
+    flex: 1;
+    height: 0;
+    min-height: 0;
     min-width: 0;
 }

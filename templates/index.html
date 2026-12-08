@@ -20,6 +20,7 @@
   {% for device_id, device_data in devices_data.items() %}
   <div class="device-section">
     <div class="device-title">Device {{ device_id }}</div>
+    <p class="device-summary">Average: {{avg_values[device_id]["temperature"]}}</p>
     <div class="chart-widget">
       <canvas id="chart-device-{{ device_id }}"></canvas>
     </div>
@@ -31,6 +32,7 @@
 <script>
   const chartInstances = [];
   const devicesData = {{ devices_data | tojson }};
+  const avgValues = {{ avg_values | tojson }};
   const metricOptions = {
     temperature: { index: 0, label: 'Temperature (°C)' },
     air_humidity: { index: 1, label: 'Air Humidity (%)' },
@@ -143,6 +145,12 @@
       this.classList.add('active');
 
       chartInstances.forEach(chart => {
+        const deviceSummary = chart.canvas.closest('.device-section')
+          .querySelector('.device-summary');
+        const deviceId = chart.canvas.id.replace('chart-device-', '');
+
+        deviceSummary.textContent = `Average: ${avgValues[deviceId][this.dataset.metric]}`;
+
         chart.data.datasets.forEach((dataset, index) => {
           chart.setDatasetVisibility(index, index === metric.index);
         });

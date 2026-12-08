@@ -1,5 +1,5 @@
 import os
-from datetime import datetime
+from datetime import datetime, timedelta
 from flask import Flask, request, Response, render_template, jsonify
 from flask_sqlalchemy import SQLAlchemy
 
@@ -77,8 +77,21 @@ def index():
         devices_data[device_id]['air_humidity'].append(entry.air_humidity)
         devices_data[device_id]['soil_moisture'].append(entry.soil_moisture)
         devices_data[device_id]['timestamp'].append(entry.timestamp)
-    
-    return render_template('index.html', devices_data=devices_data)
+
+    avg_values = {}
+    for device_id in devices_data:
+        avg_values[device_id] = {
+            column: (
+                round(value, 2)
+                if (value := DBHandler.get_average_value(
+                    device_id, column, timedelta(hours=24)
+                )) is not None
+                else None
+            )
+            for column in ('temperature', 'air_humidity', 'soil_moisture')
+        }
+
+    return render_template('index.html', devices_data=devices_data, avg_values=avg_values)
 
 # API Route to Get Data by ID
 @app.route('/api/data/get', methods=['GET'])
