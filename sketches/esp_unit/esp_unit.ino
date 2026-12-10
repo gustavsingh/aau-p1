@@ -98,10 +98,6 @@ void loop() {
                   msg.c_str(), LoRa.packetRssi(), LoRa.packetSnr());
 
     if (msg.startsWith("{") && msg.endsWith("}")) {
-      // Add signal quality to the JSON before forwarding it
-      String json = msg.substring(0, msg.length() - 1);
-      json += ",\"rssi\":" + String(LoRa.packetRssi()) +
-              ",\"snr\":"  + String(LoRa.packetSnr(), 1) + "}";
       send_data(json.c_str());
     } else {
       Serial.println("  Not JSON, skipped");
